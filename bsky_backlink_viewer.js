@@ -163,8 +163,11 @@
         return panel;
     }
 
+    // 控制开关
+    let isSwitchOn = false;
     let flagUrlChange = false;
     async function openPanel() {
+        isSwitchOn = true;
         const panel = createPanel();
 
         let infoWeb = document.getElementById("bsky-backlink-info-web");
@@ -202,6 +205,7 @@
     }
 
     function closePanel() {
+        isSwitchOn = false;
         let panel = document.getElementById("bsky-backlink-panel");
         if (panel) {
                 panel.style.display = "none";
@@ -210,15 +214,12 @@
         }
     }
 
-    // 控制开关
-    let isSwitchOn = false;
     function switchPanel() {
         if (!isSwitchOn) {
             openPanel();
         } else {
             closePanel();
         }
-        isSwitchOn = !isSwitchOn;
     }
 
     function injectButton() {  // ⭐可以自定义插入位置
