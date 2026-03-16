@@ -19,8 +19,9 @@
     }
 
     function createButton() {
+        // 备用方案
         const btn = document.createElement("button");
-        btn.textContent = "Show Backlinks";
+        btn.textContent = "Backlinks";
         btn.style.marginLeft = "10px";
         btn.style.padding = "6px";
         btn.style.background = "#0085ff";
@@ -33,25 +34,12 @@
         return btn;
     }
 
-    function createLinkButton() {
-        // 创建超链接式按钮
-        const lnk = document.createElement("a");
-        
-        lnk.href = "javascript:void(0)";
-        lnk.onclick = function() {
-            openPanel();
-            return false;
-        };
-
-        // TODO 找到字体style
-        lnk.className = "";
-        
-        return lnk;
-    }
-
     function createPanel() {
         let panel = document.getElementById("bsky-backlink-panel");
-        if (panel) return panel;
+        if (panel) {
+            panel.style.display = "block";
+            return panel;
+        }
 
         panel = document.createElement("div");
         panel.id = "bsky-backlink-panel";
@@ -73,108 +61,95 @@
         return panel;
     }
 
-    function fetchBacklinks(type, source) {
-
-        return new Promise((resolve) => {
-
-            const uri = encodeURIComponent(getPostURI());
-
-            const url =
-                `https://constellation.microcosm.blue/xrpc/blue.microcosm.links.getBacklinks` +
-                `?subject=${uri}&source=${source}`;
-
-            GM_xmlhttpRequest({
-                method: "GET",
-                url: url,
-                onload: function (resp) {
-                    try {
-                        resolve(JSON.parse(resp.responseText));
-                        console.log(resp.responseText);
-                    } catch {
-                        resolve(null);
-                        console.error("get failed: " + url);
-                    }
-                }
-            });
-        });
-    }
-
     async function openPanel() {
-
         const panel = createPanel();
-        panel.innerHTML = "Loading...";
 
-        const results = [];
+        const infoWeb = document.createElement("iframe");
+        const uri = getPostURI();
+        infoWeb.src = `https://pdsls.dev/${uri}`;
 
-        const sources = [
-            ["Likes", "app.bsky.feed.like:subject.uri"],
-            ["Reposts", "app.bsky.feed.repost:subject.uri"],
-            ["Replies", "app.bsky.feed.post:reply.parent.uri"],
-            ["Quotes", "app.bsky.feed.post:embed.record.uri"]
-        ];
+        infoWeb.width = "100%";
+        infoWeb.height = "600px";
+        infoWeb.title = "backlinks from pdsls";
+        console.log("正在添加infoWeb");
 
-        for (const s of sources) {
-
-            const data = await fetchBacklinks(s[0], s[1]);
-
-            results.push({
-                name: s[0],
-                data: data
-            });
-        }
-
-        render(panel, results);
+        infoWeb.addEventListener("load", () => {
+            console.log("backlinks from pdsls loaded");
+        });
+        infoWeb.addEventListener("error", (e) => {
+            console.error("iframe backlinks from pdsls falied: ", e);
+            const errorTip = document.createElement("div");
+            errorTip.style.color = "red";
+            errorTip.textContent = "backlinks from pdsls falied";
+            panel.appendChild(errorTip);
+        });
+        panel.appendChild(infoWeb);
     }
 
-    function render(panel, results) {
-
-        panel.innerHTML = "";
-
-        for (const section of results) {
-
-            const title = document.createElement("h3");
-            title.textContent = section.name;
-            panel.appendChild(title);
-
-            if (!section.data || !section.data.records) {
-                console.error(section.name + "-> no data");
-
-                panel.append("No data");
-                continue;
-            }
-
-            section.data.records.forEach((r) => {
-                console.log(section.name + " -> records: " + r);
-
-                const uri = `at://${r.did}/${r.collection}/${r.rkey}`;
-
-                const item = document.createElement("div");
-
-                const link = document.createElement("a");
-                link.href = `https://pdsls.dev/${uri}`;
-                link.target = "_blank";
-                link.textContent = uri;
-
-                item.appendChild(link);
-
-                panel.appendChild(item);
-            });
+    function closePanel() {
+        let panel = document.getElementById("bsky-backlink-panel");
+        if (panel) {
+                panel.style.display = "none";
+        } else {
+            console.error("no element bsky-backlink-panel");
         }
+    }
+
+    // 控制开关
+    let isSwitchOn = false;
+    function switchPanel() {
+        if (!isSwitchOn) {
+            openPanel();
+        } else {
+            closePanel();
+        }
+        isSwitchOn = !isSwitchOn;
     }
 
     function injectButton() {
-
-        // TODO 修改按钮位置
-        const header = document.querySelector("main");
+        const header = document.querySelector('div[style*="flex-direction: row; justify-content: space-between"]');
 
         if (!header) return;
 
         if (document.getElementById("bsky-backlink-btn")) return;
 
-        const btn = createButton();
-        btn.id = "bsky-backlink-btn";
+        const templateBtn = header.querySelector('[data-testid="replyBtn"]');
+        if (templateBtn) {
+            // 如果可以复用，就复用
+            const btn = templateBtn.cloneNode(true);
+            btn.removeAttribute('data-testid');
+            btn.setAttribute('aria-label', 'backlink');
+            btn.type = 'button';
 
-        header.prepend(btn);
+            const countText = btn.querySelector('.css-146c3p1');
+            if (countText) {
+                countText.textContent = '溯';
+            }
+
+            const svg = btn.querySelector('svg');
+            if (svg) {
+                svg.setAttribute('fill', 'none');
+                svg.setAttribute('width', '22');
+                svg.setAttribute('viewBox', '0 0 24 24');
+                svg.setAttribute('height', '22');
+                svg.setAttribute('style', 'color: rgb(111, 131, 159); pointer-events: none;');
+                
+                svg.innerHTML = `
+                    <circle cx="12" cy="12" r="8" fill="#6F839F" fill-opacity="1"/>
+                    <circle cx="12" cy="12" r="4" fill="#FFFFFF" fill-opacity="1"/>
+                `;
+            }
+            btn.onclick = switchPanel;
+            btn.id = "bsky-backlink-btn";
+
+            header.prepend(btn);
+
+        } else {
+            const btn = createButton();
+            btn.id = "bsky-backlink-btn";
+
+            header.prepend(btn);
+        }
     }
 
     setInterval(injectButton, 2000);
