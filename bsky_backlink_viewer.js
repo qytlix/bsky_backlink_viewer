@@ -64,7 +64,13 @@
     async function openPanel() {
         const panel = createPanel();
 
-        const infoWeb = document.createElement("iframe");
+        let infoWeb = document.getElementById("bsky-backlink-info-web");
+        if (infoWeb) {
+            return;
+        }
+        infoWeb = document.createElement("iframe");
+        infoWeb.id = "bsky-backlink-info-web";
+
         const uri = getPostURI();
         infoWeb.src = `https://pdsls.dev/${uri}`;
 
